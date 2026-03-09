@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0f172a" />
+    <title>Sonnenhalde Zeiterfassung</title>
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <style>
+      :root {
+        --bg: #f8fafc;
+        --card: #ffffff;
+        --text: #0f172a;
+        --muted: #64748b;
+        --border: #e2e8f0;
+        --accent: #0f172a;
+        --good: #166534;
+        --good-bg: #dcfce7;
+        --bad: #991b1b;
+        --bad-bg: #fee2e2;
+      }
+      * { box-sizing: border-box; }
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+        background: var(--bg);
+        color: var(--text);
+      }
+      .app {
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 16px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--border);
+        border-radius: 24px;
+        padding: 16px;
+        margin-bottom: 14px;
+        box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
+      }
+      h1, h2, h3 { margin: 0; }
+      .sub { color: var(--muted); margin-top: 6px; font-size: 14px; }
+      .grid {
+        display: grid;
+        gap: 12px;
+      }
+      .stats {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+      .stat {
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 12px;
+      }
+      .label { color: var(--muted); font-size: 12px; }
+      .value { margin-top: 8px; font-weight: 700; font-size: 18px; }
+      .tabs {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 8px;
+      }
+      .tab, button {
+        border: 0;
+        border-radius: 16px;
+        padding: 12px 14px;
+        font-size: 15px;
+        font-weight: 600;
+      }
+      .tab {
+        background: #e2e8f0;
+        color: #334155;
+      }
+      .tab.active { background: var(--accent); color: white; }
+      button.primary { background: var(--accent); color: white; width: 100%; }
+      button.secondary { background: #e2e8f0; color: #0f172a; width: 100%; }
+      form { display: grid; gap: 12px; }
+      .row { display: grid; gap: 12px; }
+      label { display: grid; gap: 6px; font-size: 14px; font-weight: 600; }
+      input, select {
+        width: 100%;
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 12px;
+        background: white;
+        font-size: 16px;
+      }
+      .alert {
+        border-radius: 16px;
+        padding: 12px 14px;
+        margin-bottom: 14px;
+        font-size: 14px;
+      }
+      .alert.good { background: var(--good-bg); color: var(--good); }
+      .alert.bad { background: var(--bad-bg); color: var(--bad); }
+      .entry, .summary {
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        padding: 14px;
+        margin-bottom: 10px;
+      }
+      .entry-head, .summary-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 12px;
+        align-items: center;
+      }
+      .badge {
+        border-radius: 999px;
+        background: #eef2ff;
+        color: #3730a3;
+        padding: 6px 10px;
+        font-size: 12px;
+      }
+      .muted { color: var(--muted); }
+      .meta {
+        margin-top: 10px;
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+      }
+      .pill {
+        background: #f8fafc;
+        border-radius: 14px;
+        padding: 10px;
+      }
+      .hidden { display: none; }
+      .top-actions { display: grid; gap: 10px; }
+      @media (min-width: 700px) {
+        .stats { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        .row.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .top-actions { grid-template-columns: 1fr 1fr; }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="app">
+      <div class="card">
+        <h1>Sonnenhalde – Zeiterfassung</h1>
+        <div class="sub">Installierbare iPhone-Web-App mit Excel-Export, Berichten und Datei-Import.</div>
+      </div>
+
+      <div id="flash"></div>
+
+      <div class="card">
+        <div class="grid stats">
+          <div class="stat"><div class="label">Einträge</div><div class="value" id="statEntries">0</div></div>
+          <div class="stat"><div class="label">Stunden total</div><div class="value" id="statHours">0 h</div></div>
+          <div class="stat"><div class="label">Auslagen total</div><div class="value" id="statExpenses">CHF 0.00</div></div>
+          <div class="stat"><div class="label">Aktion</div><div class="value" style="font-size:14px"><button class="secondary" id="reloadBtn">Aktualisieren</button></div></div>
+        </div>
+      </div>
+
+      <div class="card top-actions">
+        <button class="secondary" id="downloadBtn">Excel herunterladen</button>
+        <label class="secondary" style="display:block;text-align:center;cursor:pointer;padding-top:14px;padding-bottom:14px;">
+          Excel importieren
+          <input type="file" id="uploadInput" accept=".xlsx,.xlsm,.xlsb" style="display:none" />
+        </label>
+      </div>
+
+      <div class="card">
+        <div class="tabs">
+          <button class="tab active" data-tab="form">Erfassen</button>
+          <button class="tab" data-tab="list">Liste</button>
+          <button class="tab" data-tab="report">Berichte</button>
+        </div>
+      </div>
+
+      <section id="tab-form" class="card">
+        <h2>Neuen Eintrag speichern</h2>
+        <div class="sub">Die App speichert direkt in die Server-Excel-Datei.</div>
+        <form id="entryForm">
+          <div class="row two">
+            <label>Datum
+              <input type="date" id="datum" required />
+            </label>
+            <label>Name
+              <select id="name" required>
+                <option value="">Bitte wählen</option>
+              </select>
+            </label>
+          </div>
+          <div class="row two">
+            <label>Stunden
+              <input type="number" id="stunden" step="0.25" min="0.25" required placeholder="z. B. 4.5" />
+            </label>
+            <label>Auslagen (CHF)
+              <input type="number" id="auslagen" step="0.05" min="0" value="0" />
+            </label>
+          </div>
+          <label>Tätigkeit
+            <input type="text" id="taetigkeit" required placeholder="z. B. Reinigung, Garten, Reparatur" />
+          </label>
+          <label>Auslagen für
+            <input type="text" id="auslagenFuer" placeholder="z. B. Material, Fahrt, Werkzeug" />
+          </label>
+          <button type="submit" class="primary">In Excel speichern</button>
+        </form>
+      </section>
+
+      <section id="tab-list" class="card hidden">
+        <h2>Einträge</h2>
+        <div class="sub">Aktueller Stand der Excel-Datei.</div>
+        <div id="entryList" style="margin-top:14px"></div>
+      </section>
+
+      <section id="tab-report" class="card hidden">
+        <h2>Berichte</h2>
+        <div class="sub">Summen pro Person aus allen Einträgen.</div>
+        <div id="summaryList" style="margin-top:14px"></div>
+      </section>
+    </div>
+
+    <script>
+      const PEOPLE = [
+        'Anna', 'Benjamin', 'Claudia', 'Daniel', 'Eva',
+        'Fabian', 'Gabi', 'Hans', 'Iris', 'Jonas'
+      ];
+
+      const state = { entries: [], summary: [] };
+
+      function todayISO() {
+        const d = new Date();
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function money(v) {
+        return new Intl.NumberFormat('de-CH', { style: 'currency', currency: 'CHF' }).format(Number(v || 0));
+      }
+
+      function hours(v) {
+        return `${Number(v || 0).toLocaleString('de-CH', { maximumFractionDigits: 2 })} h`;
+      }
+
+      function flash(message, type = 'good') {
+        const box = document.getElementById('flash');
+        box.innerHTML = `<div class="alert ${type}">${message}</div>`;
+        setTimeout(() => { box.innerHTML = ''; }, 3500);
+      }
+
+      function renderPeople() {
+        const select = document.getElementById('name');
+        select.innerHTML = '<option value="">Bitte wählen</option>' + PEOPLE.map(name => `<option>${name}</option>`).join('');
+      }
+
+      function renderStats() {
+        const totalHours = state.entries.reduce((sum, e) => sum + Number(e.stunden || 0), 0);
+        const totalExpenses = state.entries.reduce((sum, e) => sum + Number(e.auslagen || 0), 0);
+        document.getElementById('statEntries').textContent = String(state.entries.length);
+        document.getElementById('statHours').textContent = hours(totalHours);
+        document.getElementById('statExpenses').textContent = money(totalExpenses);
+      }
+
+      function renderEntries() {
+        const root = document.getElementById('entryList');
+        if (!state.entries.length) {
+          root.innerHTML = '<div class="muted">Noch keine Einträge vorhanden.</div>';
+          return;
+        }
+        root.innerHTML = state.entries.slice().reverse().map((entry) => `
+          <div class="entry">
+            <div class="entry-head">
+              <strong>${entry.name || 'Ohne Name'}</strong>
+              <span class="badge">${entry.datum || '-'}</span>
+            </div>
+            <div style="margin-top:8px">${entry.taetigkeit || '-'}</div>
+            <div class="meta">
+              <div class="pill"><div class="label">Stunden</div><div>${hours(entry.stunden)}</div></div>
+              <div class="pill"><div class="label">Auslagen</div><div>${money(entry.auslagen)}</div></div>
+              <div class="pill"><div class="label">Für</div><div>${entry.auslagenFuer || '-'}</div></div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      function renderSummary() {
+        const root = document.getElementById('summaryList');
+        if (!state.summary.length) {
+          root.innerHTML = '<div class="muted">Noch keine Berichte verfügbar.</div>';
+          return;
+        }
+        root.innerHTML = state.summary.map((item) => `
+          <div class="summary">
+            <div class="summary-head">
+              <strong>${item.name}</strong>
+              <span class="badge">${item.anzahl} Einträge</span>
+            </div>
+            <div class="meta">
+              <div class="pill"><div class="label">Total Stunden</div><div>${hours(item.stunden)}</div></div>
+              <div class="pill"><div class="label">Total Auslagen</div><div>${money(item.auslagen)}</div></div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      async function refresh() {
+        const [entriesRes, summaryRes] = await Promise.all([
+          fetch('/api/entries'),
+          fetch('/api/summary')
+        ]);
+        state.entries = await entriesRes.json();
+        state.summary = await summaryRes.json();
+        renderStats();
+        renderEntries();
+        renderSummary();
+      }
+
+      async function submitForm(event) {
+        event.preventDefault();
+        const payload = {
+          datum: document.getElementById('datum').value,
+          name: document.getElementById('name').value,
+          stunden: Number(document.getElementById('stunden').value),
+          taetigkeit: document.getElementById('taetigkeit').value,
+          auslagen: Number(document.getElementById('auslagen').value || 0),
+          auslagenFuer: document.getElementById('auslagenFuer').value
+        };
+        const res = await fetch('/api/entries', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          flash(data.error || 'Speichern fehlgeschlagen.', 'bad');
+          return;
+        }
+        event.target.reset();
+        document.getElementById('datum').value = todayISO();
+        document.getElementById('auslagen').value = 0;
+        flash('Eintrag gespeichert.');
+        await refresh();
+      }
+
+      async function uploadExcel(file) {
+        const fd = new FormData();
+        fd.append('file', file);
+        const res = await fetch('/api/upload-xlsx', { method: 'POST', body: fd });
+        const data = await res.json();
+        if (!res.ok) {
+          flash(data.error || 'Import fehlgeschlagen.', 'bad');
+          return;
+        }
+        flash(`Excel importiert: ${data.imported} Zeilen.`);
+        await refresh();
+      }
+
+      function setupTabs() {
+        document.querySelectorAll('.tab').forEach((button) => {
+          button.addEventListener('click', () => {
+            document.querySelectorAll('.tab').forEach((b) => b.classList.remove('active'));
+            button.classList.add('active');
+            ['form', 'list', 'report'].forEach((name) => {
+              document.getElementById(`tab-${name}`).classList.toggle('hidden', name !== button.dataset.tab);
+            });
+          });
+        });
+      }
+
+      async function init() {
+        renderPeople();
+        setupTabs();
+        document.getElementById('datum').value = todayISO();
+        document.getElementById('entryForm').addEventListener('submit', submitForm);
+        document.getElementById('reloadBtn').addEventListener('click', refresh);
+        document.getElementById('downloadBtn').addEventListener('click', () => {
+          window.location.href = '/api/download-xlsx';
+        });
+        document.getElementById('uploadInput').addEventListener('change', async (e) => {
+          if (e.target.files?.[0]) await uploadExcel(e.target.files[0]);
+          e.target.value = '';
+        });
+        await refresh();
+        if ('serviceWorker' in navigator) {
+          navigator.serviceWorker.register('/service-worker.js');
+        }
+      }
+
+      init().catch((error) => flash(error.message || 'Start fehlgeschlagen.', 'bad'));
+    </script>
+  </body>
+</html>
